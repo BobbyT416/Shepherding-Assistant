@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<!-- Shepherding Assistant v2.36.47: dashboard heading alignment UX polish -->
+<!-- Shepherding Assistant v2.36.58: delete group with keep-records option -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shepherding Assistant</title>
@@ -970,6 +970,17 @@ textarea.publisher-address-field{
 <div class="actions"><button id="shareBackup">Save / Share Backup</button><button id="importData" class="secondary">Import Group Data</button><input id="importFile" type="file" accept=".json,application/json" style="display:none"></div>
 <p class="small">For privacy, notes are excluded from backups unless the slider is turned on. Your notes on this device are never deleted by turning it off.</p>
 <p class="small">On iPhone/iPad, <b>Save / Share Backup</b> can use <b>Save to Files</b>. For importing from OneDrive or another cloud service on iPhone/iPad: open the <b>Files</b> app, tap <b>Browse</b> → <b>OneDrive</b> (or another location), find your backup, then use <b>Copy</b> or <b>Move</b> to place the backup in <b>On My iPhone</b>. Return here and tap <b>Import Group Data</b> to select it.</p></div>
+<div id="retainedRecordsCard" class="card" style="display:none">
+<h3>Retained Publisher Records</h3>
+<p class="small">Records kept when you deleted a group. Download a backup to preserve or import them into a group. Only you can access these saved records.</p>
+<button id="refreshRetainedRecords" class="secondary" type="button">Refresh Records</button>
+<div id="retainedRecordsList"></div>
+</div>
+<details class="card"><summary><b>Danger Zone</b></summary>
+<h3>Delete shared group</h3>
+<p class="small">Only the group creator with Full access can delete the selected group. You can keep the publishers and history or delete all group records.</p>
+<button id="deleteSharedGroup" type="button" class="danger">Delete Group…</button>
+</details>
 <div class="card"><h3>Local Storage</h3><p class="small">This app uses one fixed local data key. Keep using the same app folder/file when updating the program so the browser can retain its local data. The export backup is the safe way to move data to another elder's device.</p>
 <button id="clearData" class="danger">Erase This Device's Group Data</button></div>
 </section>
@@ -1083,7 +1094,7 @@ function queueAutomaticCloudSave(){
  autoSaveTimer=setTimeout(()=>{autoSaveTimer=null;autoSaveSharedGroupData()},1200);
 }
 async function autoSaveSharedGroupData(){
- if(suppressCloudSync||!sb||!cloudUser||!sharedGroup||!sharedMembership)return;
+ if(groupDeletionInProgress||suppressCloudSync||!sb||!cloudUser||!sharedGroup||!sharedMembership)return;
  if(String(sharedMembership.permission_level||"").toLowerCase()!=="full")return;
  if(!isLocalChangesPending())return;
  if(!Number.isInteger(sharedGroupVersion)){
@@ -1152,7 +1163,7 @@ async function autoSaveSharedGroupData(){
  }
 }
 async function checkForSharedUpdates(reason="resume"){
- if(refreshCheckInProgress||suppressCloudSync||!sb||!cloudUser||!sharedGroup||!sharedMembership)return;
+ if(groupDeletionInProgress||refreshCheckInProgress||suppressCloudSync||!sb||!cloudUser||!sharedGroup||!sharedMembership)return;
  refreshCheckInProgress=true;
  try{
    const {data:shared,error}=await sb.from("group_data_shared").select("data,updated_at,version").eq("group_id",sharedGroup.id).maybeSingle();
@@ -1308,6 +1319,7 @@ function show(page){
  }
  document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
  $(page).classList.add("active");
+ if(page==="settings")refreshRetainedRecords();
  if(typeof applyLocalEditPermissions==="function")applyLocalEditPermissions();
  if(typeof applyCloudAccessNavigation==="function")applyCloudAccessNavigation();
 }
@@ -2077,6 +2089,115 @@ async function saveCloudProfile(){
 async function cloudSignOut(){
  if(sb)await sb.auth.signOut();cloudUser=null;updateCloudUI();
 }
+let groupDeletionInProgress=false;
+async function refreshRetainedRecords(){
+ const card=$("retainedRecordsCard"),list=$("retainedRecordsList");
+ if(!card||!list)return;
+ card.style.display=sb&&cloudUser?"block":"none";
+ if(!sb||!cloudUser)return;
+ const userId=cloudUser.id;
+ list.textContent="Loading retained records…";
+ try{
+   const {data,error}=await sb.from("retained_group_records").select("former_group_id,group_name,retained_at").order("retained_at",{ascending:false});
+   if(error)throw error;
+   if(cloudUser?.id!==userId)return;
+   list.innerHTML=(data||[]).map(r=>'<div class="card"><b>'+esc(r.group_name)+'</b><br><button type="button" class="secondary" data-retained-id="'+esc(r.former_group_id)+'">Download Publisher Backup</button></div>').join("") || '<p class="small">No retained records.</p>';
+   list.querySelectorAll("[data-retained-id]").forEach(b=>{b.onclick=async()=>{
+     b.disabled=true;
+     try{
+       const {data:record,error:readError}=await sb.from("retained_group_records").select("data").eq("former_group_id",b.dataset.retainedId).maybeSingle();
+       if(readError)throw readError;
+       if(!record||cloudUser?.id!==userId)throw Error("Record unavailable for this account.");
+       const blob=new Blob([JSON.stringify(record.data,null,2)],{type:"application/json"});
+       const url=URL.createObjectURL(blob),a=document.createElement("a");
+       a.href=url;a.download="Retained_Publisher_Backup_"+b.dataset.retainedId+".json";a.click();
+       setTimeout(()=>URL.revokeObjectURL(url),1000);
+     }catch(error){alert("Unable to download retained records: "+(error.message||error));}
+     finally{b.disabled=false;}
+   };});
+ }catch(error){list.textContent="Unable to load retained records: "+(error.message||error);}
+}
+async function openDeleteGroup(){
+ if(groupDeletionInProgress)return;
+ if(!sb||!cloudUser||!sharedGroup){alert("Sign in and select a shared group first.");return;}
+ if(isLocalChangesPending()){alert("Wait until your changes are synced, then try again.");return;}
+ const groupId=sharedGroup.id;
+ try{
+   const {data:group,error}=await sb.from("groups").select("id,name,created_by").eq("id",groupId).maybeSingle();
+   if(error)throw error;
+   if(!group || group.created_by!==cloudUser.id || !sharedMembership?.access_enabled ||
+      String(sharedMembership.permission_level||"").toLowerCase()!=="full"){
+     alert("Only the group creator with active Full access can delete this group.");return;
+   }
+   if(sharedGroup?.id!==groupId)return;
+   const {data:shared,error:versionError}=await sb.from("group_data_shared").select("version").eq("group_id",groupId).maybeSingle();
+   if(versionError)throw versionError;
+   if(!shared || shared.version!==sharedGroupVersion){
+     alert("Load the latest shared group data before deleting.");return;
+   }
+   if(sharedGroup?.id!==groupId)return;
+   const expectedVersion=shared.version;
+   openModal('<h2>Delete Group</h2><p>Permanently delete <b>'+esc(group.name)+'</b> for everyone?</p>'+
+     '<p>The group will be removed for all members. Other groups and app accounts are kept.</p>'+
+     '<label for="deleteGroupKeep">What should happen to the publisher records?</label>'+
+     '<select id="deleteGroupKeep"><option value="keep" selected>Keep publishers and their history</option><option value="erase">Delete publishers and all group records</option></select>'+
+     '<p id="deleteGroupScope">Publisher records and history will be saved privately for you under Retained Publisher Records. Other group members will lose access.</p>'+
+     '<p>Export a backup in Settings first if you may need these records. After deletion, you will be signed out on this device.</p>'+
+     '<label for="deleteGroupName">Type the exact group name to confirm</label>'+
+     '<input id="deleteGroupName" autocomplete="off" spellcheck="false">'+
+     '<p id="deleteGroupError" role="status"></p><div class="actions">'+
+     '<button id="cancelGroupDelete" class="secondary">Cancel</button>'+
+     '<button id="confirmGroupDelete" class="danger" disabled>Delete Group — Keep Records</button></div>');
+   const input=$("deleteGroupName"),button=$("confirmGroupDelete");
+   input.oninput=()=>{button.disabled=input.value!==group.name;};
+   const choice=$("deleteGroupKeep");
+   choice.onchange=()=>{
+     const keep=choice.value==="keep";
+     button.textContent=keep?"Delete Group — Keep Records":"Delete Group and All Records";
+     $("deleteGroupScope").textContent=keep?
+       "Publisher records and history will be saved privately for you under Retained Publisher Records. Other group members will lose access.":
+       "This permanently deletes the group's publisher records, scheduled calls, and shepherding history. Existing backups and copies on other devices are not erased.";
+   };
+   $("cancelGroupDelete").onclick=closeModal;
+   button.onclick=async()=>{
+     if(groupDeletionInProgress||input.value!==group.name)return;
+     if(sharedGroup?.id!==groupId || isLocalChangesPending()){
+       $("deleteGroupError").textContent="The active group or its data changed. Cancel and reopen this confirmation.";return;
+     }
+     const keepPublishers=choice.value==="keep";
+     if(!keepPublishers && !confirm("Permanently delete all publishers and shepherding history in "+group.name+"? This cannot be undone through the app."))return;
+     groupDeletionInProgress=true;
+     choice.disabled=true;
+     button.disabled=true;input.disabled=true;
+     $("cancelGroupDelete").disabled=true;$("modalClose").disabled=true;
+     if(autoSaveTimer){clearTimeout(autoSaveTimer);autoSaveTimer=null;}
+     try{
+       const {error:deleteError}=await sb.rpc("delete_owned_group",{
+         p_group_id:groupId,p_confirm_name:input.value,p_expected_version:expectedVersion,p_keep_publishers:keepPublishers
+       });
+       if(deleteError)throw deleteError;
+       // Keep the deleted group's local records out of another group's save.
+       suppressCloudSync=true;
+       setLocalChangesPending(false);
+       const versionKey=currentVersionKey();
+       if(versionKey)localStorage.removeItem(versionKey);
+       localStorage.removeItem(ACTIVE_GROUP_KEY);
+       sharedGroup=null;sharedMembership=null;sharedGroupVersion=null;
+       db=fresh();persist(false);
+       try{await sb.auth.signOut({scope:"local"});}catch(signOutError){console.error(signOutError);}
+       cloudUser=null;
+       closeModal();updateCloudUI();await refreshMyGroupsUI();show("settings");
+       alert(keepPublishers?"Group deleted. Your publisher records and history were kept. Sign in again, then open Settings > Retained Publisher Records to download them.":"Group and its records deleted. Sign in again to open another group.");
+     }catch(deleteError){
+       const status=$("deleteGroupError");
+       if(status)status.textContent="Deletion could not be confirmed: "+(deleteError.message||deleteError)+". Check My Groups before trying again.";
+       // Deliberately leave submit disabled after an uncertain response.
+       $("cancelGroupDelete").disabled=false;$("modalClose").disabled=false;
+     }finally{groupDeletionInProgress=false;}
+   };
+ }catch(error){alert("Unable to open group deletion: "+(error.message||error));}
+}
+
 async function refreshMyGroupsUI(){
  const card=$("myGroupsCard"),list=$("myGroupsList");
  if(!card||!list)return;
@@ -2113,6 +2234,7 @@ async function refreshMyGroupsUI(){
 }
 
 async function switchToGroup(groupId){
+ if(groupDeletionInProgress)return;
  if(!sb||!cloudUser){alert("Sign in to your Shepherding Assistant account first.");return}
  if(!groupId)return;
  try{
@@ -2159,7 +2281,7 @@ async function switchToGroup(groupId){
 let membershipRefreshInProgress=false;
 let lastMembershipSignature="";
 async function refreshSharedMembership(reason="refresh"){
- if(membershipRefreshInProgress)return;
+ if(groupDeletionInProgress||membershipRefreshInProgress)return;
  membershipRefreshInProgress=true;
  const previousGroupId=sharedGroup?.id||localStorage.getItem(ACTIVE_GROUP_KEY)||null;
  const status=$("sharedGroupStatus");
@@ -2310,6 +2432,8 @@ function initCloud(){
  $("loadSharedData").onclick=loadSharedGroupData;
  $("saveSharedData").onclick=saveSharedGroupData;
  $("createNewGroup").onclick=createNewGroup;
+ $("deleteSharedGroup").onclick=openDeleteGroup;
+ $("refreshRetainedRecords").onclick=refreshRetainedRecords;
  $("loadSharedData").disabled=true;
  $("saveSharedData").disabled=true;
 }
@@ -2403,5 +2527,6 @@ if(toggleCloudPassword){
 render();
 
 </script>
-<footer class="app-footer"><div><b>Shepherding Assistant</b></div><div>Intelligent Shepherding Management</div><div>Version <span id="appVersion">2.36.47</span></div><div class="copyright">Group information is stored locally on this device. When you use Shared Cloud, you can load or save the shared group record for authorized members.</div></footer></body>
+<footer class="app-footer"><div><b>Shepherding Assistant</b></div><div>Intelligent Shepherding Management</div><div>Version <span id="appVersion">2.36.58</span></div><div class="copyright">Group information is stored locally on this device. When you use Shared Cloud, you can load or save the shared group record for authorized members.</div></footer></body>
 </html>
+
