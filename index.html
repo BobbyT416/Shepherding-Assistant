@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<!-- Shepherding Assistant v2.36.59: simplified Settings layout -->
+<!-- Shepherding Assistant v2.36.60: simple sign in and account creation -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shepherding Assistant</title>
@@ -824,6 +824,7 @@ textarea.publisher-address-field{
 @media(max-width:700px){#dashboard .dashboard-section-card h3{font-size:17px;justify-content:flex-start}#dashboard .dashboard-section-card .call{font-size:13px;padding:10px 11px}}
 .settings-intro{margin-top:-6px;margin-bottom:14px}.settings-status-card{padding:12px 14px}.settings-section-card h3{margin-top:0}.settings-cloud-summary{padding:4px 0 8px}.settings-subdetails{margin-top:10px;border-top:1px solid #e2e6eb;padding-top:10px}.settings-subdetails summary,.settings-danger-zone summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:650;padding:7px 0}.settings-subdetails summary::-webkit-details-marker,.settings-danger-zone summary::-webkit-details-marker{display:none}.settings-subdetails summary:after,.settings-danger-zone summary:after{content:'+';font-size:20px;color:#687385;font-weight:400}.settings-subdetails[open] summary:after,.settings-danger-zone[open] summary:after{content:'−'}.settings-danger-zone{margin-top:20px;border:1px solid #d9a39b;border-radius:12px;overflow:hidden;background:rgba(180,35,24,.035)}.settings-danger-zone>summary{padding:14px 16px}.danger-zone-title{display:flex;align-items:center;gap:8px;color:#a12b20;font-weight:700}.danger-zone-content{border-top:1px solid #e6c4bf;padding:14px 16px 16px}.danger-zone-content h3{margin:8px 0}.danger-zone-content .danger{margin-top:5px}.settings-danger-zone[open]>summary{border-bottom:1px solid #e6c4bf}@media(max-width:640px){.settings-danger-zone>summary{align-items:flex-start}.settings-danger-zone>summary .small{max-width:110px;text-align:right}}
 
+[hidden]{display:none!important}.welcome-card{max-width:540px;margin:20px auto}.welcome-card h2{margin-top:0}#welcomeMessage{line-height:1.4}#welcomeForm .actions{margin-top:18px}
 </style>
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -849,6 +850,23 @@ textarea.publisher-address-field{
 <button data-page="group">Group Setup</button><button data-page="access">Admin Access</button><button data-page="settings">Settings</button>
 </nav>
 
+<section id="welcome" class="page">
+<div class="card welcome-card">
+<h2>Welcome to Shepherding Assistant</h2>
+<p>Sign in to open your group, or create your own account.</p>
+<div id="welcomeFormPanel">
+<div class="actions"><button id="welcomeSignInTab" type="button">Sign In</button><button id="welcomeCreateTab" type="button" class="secondary">Create Account</button></div>
+<form id="welcomeForm">
+<div id="welcomeNameFields" class="row" hidden><div><label for="welcomeFirst">First name</label><input id="welcomeFirst" autocomplete="given-name"></div><div><label for="welcomeLast">Last name</label><input id="welcomeLast" autocomplete="family-name"></div></div>
+<label for="welcomeEmail">Email</label><input id="welcomeEmail" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" required>
+<label for="welcomePassword">Password</label><input id="welcomePassword" type="password" autocomplete="current-password" required minlength="6">
+<p id="welcomeCreateHelp" class="small" hidden>Your group administrator will give you access after you register.</p>
+<div class="actions"><button id="welcomeSubmit" type="submit">Sign In</button></div>
+</form></div>
+<div id="welcomeWaiting" hidden><h3>Your account is ready</h3><p>Your group administrator needs to give you access. Tell him the email address shown below.</p><p><b id="welcomeAccountEmail"></b></p><div class="actions"><button id="welcomeCheckAccess" type="button">Check Group Access</button><button id="welcomeSignOut" type="button" class="secondary">Sign Out</button></div></div>
+<p id="welcomeMessage" role="status" aria-live="polite"></p>
+<button id="welcomeLocal" type="button" class="secondary" hidden>Continue with saved data on this device</button>
+</div></section>
 <section id="dashboard" class="page active">
 <h2>Dashboard</h2>
 <div class="card dashboard-intro dashboard-group-card"><div class="dashboard-group-content"><h3>Field Service Group</h3>
@@ -919,12 +937,12 @@ textarea.publisher-address-field{
 <h2>Admin Access</h2>
 <div class="card">
 <h3>App Members</h3>
-<p class="small">Only Full-access members can manage who has access to this group. Disabling access keeps the membership record for historical activity.</p>
+<p class="small">To add a brother: send him this app’s address, ask him to choose Create Account, then enter his registered email below. Only Full-access members can manage access.</p>
 <div id="accessMemberList"><p class="small">Sign in and select an active shared group to manage access.</p></div>
 </div>
 <div class="card" id="accessAddCard">
 <h3>Add App Member</h3>
-<p class="small">Enter the email address used for the person's Supabase account. The account must already exist.</p>
+<p class="small">Enter the email he used to create his Shepherding Assistant account.</p>
 <div class="row"><div><label>Account Email</label><input id="accessEmail" type="email" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="elder@example.com"></div><div><label>Role</label><select id="accessRole"><option value="Elder">Elder</option><option value="Ministerial Servant">Ministerial Servant</option></select></div></div>
 <div class="row"><div><label>Permission</label><select id="accessPermission"><option value="Full">Full access</option><option value="Read">Read only</option></select></div><div></div></div>
 <button id="addAccessMember">Add Member</button>
@@ -960,7 +978,7 @@ textarea.publisher-address-field{
 <h3>Account &amp; Sync</h3>
 <div class="settings-cloud-summary"><div><b>Connection:</b> <span id="cloudStatus">Not connected</span><br><span id="cloudUserStatus" class="small">No cloud account signed in.</span><br><span id="cloudSyncStatus" class="small">Sync status: Not synced</span></div></div>
 <details class="settings-subdetails">
-<summary>Account & connection settings</summary>
+<summary>Account &amp; advanced settings</summary>
 <p class="small">Cloud sync keeps authorized App Members up to date. Use your project's publishable key only; never enter a secret/service-role key.</p>
 <div class="row"><div><label>Supabase Project URL</label><input id="supabaseUrl" type="url" placeholder="https://your-project.supabase.co" autocomplete="off"></div><div><label>Supabase Publishable Key</label><input id="supabaseKey" type="password" placeholder="sb_publishable_..." autocomplete="off"></div></div>
 <div class="actions"><button id="connectSupabase">Connect</button><button id="disconnectSupabase" class="secondary">Disconnect</button></div>
@@ -1009,6 +1027,9 @@ textarea.publisher-address-field{
 const DATA_KEY="shepherding_assistant_group_v2";
 const CLOUD_CONFIG_KEY="shepherding_assistant_supabase_config_v1";
 const ACTIVE_GROUP_KEY="shepherding_assistant_active_group_v1";
+const DEFAULT_CLOUD_CONFIG={url:"https://zvlttzsomcfhiioskzvk.supabase.co",key:"sb_publishable_gSYIob2bduJyxbFAnb5ajw_11TLJUG_"};
+let welcomeMode="signin",welcomeBusy=false,localEntrySelected=false,entryLoading=false;
+let cloudConnectionPromise=null;
 let sb=null;
 let cloudUser=null;
 let sharedMembership=null;
@@ -1328,7 +1349,7 @@ function status(p){
  return months>=Number(db.reminderMonths)?["over","Overdue"]:months>=Number(db.reminderMonths)-.5?["soon","Due Soon"]:["ok","Up to Date"];
 }
 function show(page){
- if(cloudUser && !sharedMembership && page!=="settings"){
+ if(cloudUser && !sharedMembership && page!=="settings" && page!=="welcome"){
    page="settings";
    const status=$("sharedGroupStatus");
    if(status)status.scrollIntoView({behavior:"smooth",block:"center"});
@@ -1983,7 +2004,7 @@ async function addGroupAccessMember(){
  const {data:found,error:findError}=await sb.rpc("find_group_user_by_email",{p_group_id:sharedGroup.id,p_email:email});
  if(findError){alert("Unable to find that Supabase account: "+findError.message);return}
  const user=Array.isArray(found)?found[0]:found;
- if(!user?.user_id){alert("No Supabase account was found with that email address. They need to create their account first.");return}
+ if(!user?.user_id){alert("No account was found with that email. Ask him to open this app and choose Create Account first.");return}
  if(user.user_id===cloudUser.id){alert("Your account is already the current group member.");return}
  const {data:existing,error:existingError}=await sb.from("group_members").select("user_id,access_enabled").eq("group_id",sharedGroup.id).eq("user_id",user.user_id).maybeSingle();
  if(existingError){alert("Unable to check existing group access: "+existingError.message);return}
@@ -2041,6 +2062,7 @@ function restoreSyncStatus(){
  el.textContent=isNaN(d.getTime())?"Sync status: Not synced":"Sync status: Last synced "+d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
 }
 function updateCloudUI(){
+ updateWelcome();
  const connected=!!sb;
  const signedIn=!!cloudUser;
  $("cloudAuth").style.display=connected?"block":"none";
@@ -2316,7 +2338,7 @@ async function refreshSharedMembership(reason="refresh"){
      const help=$("sharedAccessHelp"); if(help)help.textContent="Your access to the shared group is disabled. You cannot view or modify the group's shared information. Ask a Full-access group member to enable your access.";
      const notice=$("sharedSaveNotice"); if(notice)notice.textContent="Shared-group saving is unavailable until an active membership is restored.";
      applyCloudAccessNavigation();
-     if($("settings").classList.contains("active")===false){show("settings");}
+     show("welcome");updateWelcome();
      await refreshGroupAccessUI();
      return;
    }
@@ -2348,7 +2370,7 @@ async function refreshSharedMembership(reason="refresh"){
    const notice=$("sharedSaveNotice"); if(notice)notice.textContent="Shared-group saving is unavailable until access can be verified.";
    applyCloudAccessNavigation();
    await refreshGroupAccessUI();
- }finally{membershipRefreshInProgress=false;}
+ }finally{membershipRefreshInProgress=false;updateWelcome();if(sharedMembership && $("welcome").classList.contains("active"))finishWelcomeEntry();}
 }
 async function loadSharedGroupData(){
  if(!sb||!cloudUser){alert("Sign in to your cloud account first.");return}
@@ -2436,9 +2458,94 @@ async function saveCloudProfile(){
 async function cloudSignOut(){
  if(sb)await sb.auth.signOut();cloudUser=null;sharedMembership=null;sharedGroup=null;sharedGroupVersion=null;updateCloudUI();await refreshMyGroupsUI();
 }
+function welcomeNotice(message){$("welcomeMessage").textContent=message;}
+function setWelcomeMode(mode){
+ welcomeMode=mode;
+ const create=mode==="create";
+ $("welcomeNameFields").hidden=!create;$("welcomeCreateHelp").hidden=!create;
+ $("welcomeFirst").required=create;$("welcomeLast").required=create;
+ $("welcomePassword").autocomplete=create?"new-password":"current-password";
+ $("welcomeSubmit").textContent=create?"Create Account":"Sign In";
+ $("welcomeSignInTab").className=create?"secondary":"";
+ $("welcomeCreateTab").className=create?"":"secondary";
+ welcomeNotice("");
+}
+function updateWelcome(){
+ if(!$("welcome"))return;
+ const waiting=!!cloudUser&&!sharedMembership;
+ $("welcomeFormPanel").hidden=!!cloudUser;
+ $("welcomeWaiting").hidden=!waiting;
+ $("welcomeAccountEmail").textContent=cloudUser?.email||"";
+ $("welcomeLocal").hidden=!!cloudUser || !(db.publishers.length||db.calls.length||db.group.name);
+ document.querySelector("nav").style.display=(!cloudUser&&!localEntrySelected)||waiting?"none":"flex";
+ if(waiting)show("welcome");
+ if(!cloudUser&&!localEntrySelected)show("welcome");
+}
+async function finishWelcomeEntry(){
+ if(entryLoading)return;
+ entryLoading=true;
+ try{
+   if(!cloudUser){updateWelcome();return;}
+   await refreshSharedMembership();
+   await refreshMyGroupsUI();
+   if(!sharedMembership||!sharedGroup){updateWelcome();return;}
+   // First-time devices load their shared record without an extra setup step.
+   // Existing local data is left intact for the established sync workflow.
+   if(!db.publishers.length&&!db.calls.length&&!db.group.name&&!isLocalChangesPending()){
+     const groupId=sharedGroup.id;
+     const {data:record,error}=await sb.from("group_data_shared").select("data,version").eq("group_id",groupId).maybeSingle();
+     if(error)throw error;
+     if(sharedGroup?.id!==groupId)return;
+     const x=record?.data;
+     if(!x||x.version!==2||!x.group||!Array.isArray(x.publishers)||!Array.isArray(x.calls))throw Error("Your group could not be loaded. Please try again.");
+     suppressCloudSync=true;
+     try{db=x;persist(false);}finally{suppressCloudSync=false;}
+     sharedGroupVersion=Number(record.version);storeSharedVersion(sharedGroupVersion);
+     setLocalChangesPending(false);markSyncSuccess("Synced");
+   }
+   updateWelcome();
+   if($("welcome").classList.contains("active"))show("dashboard");
+ }catch(error){show("welcome");welcomeNotice("Unable to open your group: "+(error.message||error));}
+ finally{entryLoading=false;}
+}
+function initWelcome(){
+ setWelcomeMode("signin");updateWelcome();
+ $("welcomeSignInTab").onclick=()=>{if(!welcomeBusy)setWelcomeMode("signin");};
+ $("welcomeCreateTab").onclick=()=>{if(!welcomeBusy)setWelcomeMode("create");};
+ $("welcomeLocal").onclick=()=>{localEntrySelected=true;updateWelcome();show("dashboard");};
+ $("welcomeCheckAccess").onclick=()=>finishWelcomeEntry();
+ $("welcomeSignOut").onclick=async()=>{localEntrySelected=false;await cloudSignOut();updateWelcome();};
+ $("welcomeForm").onsubmit=async event=>{
+   event.preventDefault();if(welcomeBusy)return;
+   const create=welcomeMode==="create",email=$("welcomeEmail").value.trim(),password=$("welcomePassword").value;
+   const first=$("welcomeFirst").value.trim(),last=$("welcomeLast").value.trim();
+   if(!email||!password||(create&&(!first||!last))){welcomeNotice("Please fill in the required fields.");return;}
+   if(create&&password.length<6){welcomeNotice("Use a password with at least 6 characters.");return;}
+   welcomeBusy=true;$("welcomeSubmit").disabled=true;
+   welcomeNotice(create?"Creating your account…":"Signing in…");
+   try{
+     if(cloudConnectionPromise)await cloudConnectionPromise;
+     if(!sb){await connectSupabase();if(!sb)throw Error("Unable to connect. Check your internet connection and try again.");}
+     const result=create?await sb.auth.signUp({email,password,options:{data:{first_name:first,last_name:last,full_name:(first+" "+last).trim()}}}):await sb.auth.signInWithPassword({email,password});
+     if(result.error)throw result.error;
+     $("welcomePassword").value="";
+     if(create&&!result.data.session){
+       setWelcomeMode("signin");welcomeNotice("Check your email to confirm your account, then return here to sign in. Your group administrator will give you access.");return;
+     }
+     cloudUser=result.data.user||result.data.session?.user;
+     localEntrySelected=false;updateCloudUI();welcomeNotice("");
+     await finishWelcomeEntry();
+   }catch(error){welcomeNotice((create?"Account could not be created: ":"Sign in failed: ")+(error.message||error));}
+   finally{welcomeBusy=false;$("welcomeSubmit").disabled=false;}
+ };
+}
+
 function initCloud(){
- const cfg=loadCloudConfig();
- if(cfg){$("supabaseUrl").value=cfg.url||"";$("supabaseKey").value=cfg.key||"";connectSupabase();}
+ const cfg=loadCloudConfig()||DEFAULT_CLOUD_CONFIG;
+ $("supabaseUrl").value=cfg.url||DEFAULT_CLOUD_CONFIG.url;
+ $("supabaseKey").value=cfg.key||DEFAULT_CLOUD_CONFIG.key;
+ initWelcome();
+ cloudConnectionPromise=connectSupabase().then(()=>finishWelcomeEntry());
  $("connectSupabase").onclick=connectSupabase;
  $("disconnectSupabase").onclick=disconnectSupabase;
  $("cloudSignIn").onclick=cloudSignIn;
@@ -2543,6 +2650,7 @@ if(toggleCloudPassword){
 render();
 
 </script>
-<footer class="app-footer"><div><b>Shepherding Assistant</b></div><div>Intelligent Shepherding Management</div><div>Version <span id="appVersion">2.36.59</span></div><div class="copyright">Group information is stored locally on this device. When you use Shared Cloud, you can load or save the shared group record for authorized members.</div></footer></body>
+<footer class="app-footer"><div><b>Shepherding Assistant</b></div><div>Intelligent Shepherding Management</div><div>Version <span id="appVersion">2.36.60</span></div><div class="copyright">Group information is stored locally on this device. When you use Shared Cloud, you can load or save the shared group record for authorized members.</div></footer></body>
 </html>
+
 
